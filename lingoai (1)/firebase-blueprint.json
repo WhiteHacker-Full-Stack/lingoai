@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user information, verification status, and subscription details.",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string", "description": "User's first name" },
+        "lastName": { "type": "string", "description": "User's last name" },
+        "username": { "type": "string", "description": "Unique username" },
+        "age": { "type": "number", "description": "User's age" },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"], "description": "English proficiency level" },
+        "phoneNumber": { "type": "string", "description": "User's phone number" },
+        "isVerified": { "type": "boolean", "description": "Whether the user has been verified by an admin" },
+        "specialId": { "type": "string", "description": "Unique ID assigned after verification" },
+        "subscriptionExpiry": { "type": "string", "format": "date-time", "description": "When the subscription ends" },
+        "subscriptionStatus": { "type": "string", "enum": ["none", "pending", "active"], "description": "Current subscription state" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User's role in the system" }
+      },
+      "required": ["firstName", "lastName", "username", "phoneNumber", "role"]
+    },
+    "Payment": {
+      "title": "Payment Request",
+      "description": "Stores payment proof and status for admin verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User ID who made the payment" },
+        "amount": { "type": "number", "description": "Amount paid" },
+        "screenshotUrl": { "type": "string", "description": "URL to the payment proof screenshot" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "rejected"], "description": "Payment status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the payment was submitted" }
+      },
+      "required": ["uid", "amount", "status", "createdAt"]
+    },
+    "Progress": {
+      "title": "User Progress",
+      "description": "Tracks scores and completion of various learning modules.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User ID" },
+        "moduleId": { "type": "string", "description": "ID of the module (e.g., 'grammar_mcq')" },
+        "score": { "type": "number", "description": "Score achieved" },
+        "completedAt": { "type": "string", "format": "date-time", "description": "When the module was completed" }
+      },
+      "required": ["uid", "moduleId", "score", "completedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Payment verification requests"
+    },
+    "/progress/{progressId}": {
+      "schema": "Progress",
+      "description": "User learning progress records"
+    }
+  }
+}

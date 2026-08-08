@@ -1,0 +1,7 @@
+{
+  "name": "LingoAI",
+  "description": "A comprehensive AI-powered English learning platform with Listening, Speaking, Vocabulary, Grammar, Reading, and Writing modules.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

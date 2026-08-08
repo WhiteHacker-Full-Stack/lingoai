@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  password           String
+  firstName          String
+  lastName           String
+  username           String    @unique
+  age                Int
+  level              String
+  phoneNumber        String
+  isVerified         Boolean   @default(false)
+  specialId          String?
+  subscriptionStatus String    @default("none")
+  subscriptionExpiry DateTime?
+  role               String    @default("user") // "user" or "admin"
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  progressRecords    Progress[]
+}
+
+model Progress {
+  id          String   @id @default(cuid())
+  moduleId    String
+  score       Float
+  completedAt DateTime @default(now())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completedAt])
+}
+
+model LearningContent {
+  id          String   @id @default(cuid())
+  moduleId    String
+  title       String
+  instructions String?
+  transcript  String
+  explanation String?
+  audioUrl    String
+  level       String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([moduleId, level, isActive])
+}

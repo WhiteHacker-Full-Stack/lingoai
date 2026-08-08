@@ -1,0 +1,137 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId}
+// Fields:
+//   - firstName: string (required)
+//   - lastName: string (required)
+//   - username: string (required)
+//   - age: number (optional)
+//   - level: string (enum: Beginner, Intermediate, Advanced)
+//   - phoneNumber: string (required)
+//   - isVerified: bool (required)
+//   - specialId: string (optional)
+//   - subscriptionExpiry: timestamp (optional)
+//   - subscriptionStatus: string (enum: none, pending, active)
+//   - role: string (enum: user, admin)
+//
+// Collection: payments
+// Document ID: {paymentId}
+// Fields:
+//   - uid: string (required) - User ID
+//   - amount: number (required)
+//   - screenshotUrl: string (optional)
+//   - status: string (enum: pending, confirmed, rejected)
+//   - createdAt: timestamp (required)
+//
+// Collection: progress
+// Document ID: {progressId}
+// Fields:
+//   - uid: string (required)
+//   - moduleId: string (required)
+//   - score: number (required)
+//   - completedAt: timestamp (required)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return isAuthenticated() && 
+        ((userDoc.exists() && userDoc.data().role == 'admin') ||
+         (request.auth.token.email == "ogabekya8@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['firstName', 'lastName', 'username', 'phoneNumber', 'role']) &&
+             data.firstName is string && data.firstName.size() < 50 &&
+             data.lastName is string && data.lastName.size() < 50 &&
+             data.username is string && data.username.size() < 30 &&
+             data.phoneNumber is string && data.phoneNumber.size() < 20 &&
+             data.role in ['user', 'admin'] &&
+             (!('level' in data) || data.level in ['Beginner', 'Intermediate', 'Advanced']) &&
+             (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'pending', 'active']);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['uid', 'amount', 'status', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'confirmed', 'rejected'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasAll(['uid', 'moduleId', 'score', 'completedAt']) &&
+             data.uid == request.auth.uid &&
+             data.moduleId is string &&
+             data.score is number &&
+             data.completedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can read their own profile. Admins can read all.
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Anyone can create their initial profile during registration.
+      // But they can't set themselves as admin unless they are already an admin.
+      allow create: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      (request.resource.data.role == 'user' || isAdmin());
+      
+      // Users can update their non-sensitive fields. Admins can update everything.
+      allow update: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      (
+                        (isOwner(userId) && 
+                         request.resource.data.role == resource.data.role && 
+                         request.resource.data.isVerified == resource.data.isVerified &&
+                         request.resource.data.subscriptionStatus == resource.data.subscriptionStatus) || 
+                        isAdmin()
+                      );
+    }
+
+    match /payments/{paymentId} {
+      // Users can read their own payments. Admins can read all.
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      
+      // Users can submit payments.
+      allow create: if isAuthenticated() && isValidPayment(request.resource.data);
+      
+      // Only admins can update payment status.
+      allow update: if isAdmin();
+    }
+
+    match /progress/{progressId} {
+      // Users can read their own progress. Admins can read all.
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      
+      // Users can record their progress.
+      allow create: if isAuthenticated() && isValidProgress(request.resource.data);
+      
+      // Progress is usually not updated, but admins could.
+      allow update: if isAdmin();
+    }
+  }
+}
